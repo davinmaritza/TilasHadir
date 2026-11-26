@@ -1,0 +1,151 @@
+name: absensi-wajah
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  absensi:
+    build:
+      context: .
+      target: runtime
+    image: absensi-wajah:latest
+    container_name: absensi-wajah
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      TZ: Asia/Jakarta
+      APP_TIMEZONE: Asia/Jakarta
+      HOME: /tmp
+      # Container read-only: matikan cache transpiler Bun di disk
+      BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0"
+      DATABASE_URL: postgres://${POSTGRES_USER:-absensi}:${POSTGRES_PASSWORD}@absensi-db:5432/${POSTGRES_DB:-absensi}
+      DB_POOL_MAX: ${DB_POOL_MAX:-20}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_DISPLAY_NAME: ${ADMIN_DISPLAY_NAME:-Administrator SMKN 13}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      SESSION_DAYS: ${SESSION_DAYS:-14}
+      API_RATE_LIMIT: ${API_RATE_LIMIT:-3000}
+    depends_on:
+      absensi-db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8019}:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging: *logging
+
+  absensi-db:
+    image: postgres:16-alpine
+    container_name: absensi-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-absensi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di file .env}
+      POSTGRES_DB: ${POSTGRES_DB:-absensi}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --data-checksums"
+      TZ: Asia/Jakarta
+    # Tuning ringan untuk server sekolah (aman untuk RAM >= 2 GB)
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - wal_compression=on
+      - -c
+      - max_connections=100
+      - -c
+      - timezone=Asia/Jakarta
+      - -c
+      - log_min_duration_statement=1000
+    shm_size: 256mb
+    volumes:
+      - absensi-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    # Port PostgreSQL sengaja TIDAK dibuka ke luar (akses via adminer-universal / docker exec).
+
+  # Backup otomatis: pg_dump tiap BACKUP_INTERVAL_SECONDS ke ./backups, simpan BACKUP_KEEP_DAYS hari
+  absensi-backup:
+    image: postgres:16-alpine
+    container_name: absensi-backup
+    restart: unless-stopped
+    depends_on:
+      absensi-db:
+        condition: service_healthy
+    environment:
+      PGHOST: absensi-db
+      PGUSER: ${POSTGRES_USER:-absensi}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-absensi}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      TZ: Asia/Jakarta
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -o pipefail
+        while true; do
+          f="/backups/absensi-$$(date +%Y%m%d-%H%M%S).sql.gz"
+          if pg_dump --no-owner --clean --if-exists | gzip > "$$f.tmp"; then
+            mv "$$f.tmp" "$$f"
+            echo "[backup] ok: $$f"
+          else
+            rm -f "$$f.tmp"
+            echo "[backup] GAGAL"
+          fi
+          find /backups -name 'absensi-*.sql.gz' -mtime +$$BACKUP_KEEP_DAYS -delete
+          sleep $$BACKUP_INTERVAL_SECONDS
+        done
+    logging: *logging
+
+  # Sekali jalan: pindahkan data lama Firebase -> PostgreSQL
+  #   docker compose --profile migrate run --rm absensi-migrate
+  absensi-migrate:
+    profiles: ["migrate"]
+    build:
+      context: .
+      target: build
+    image: absensi-wajah:build
+    depends_on:
+      absensi-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-absensi}:${POSTGRES_PASSWORD}@absensi-db:5432/${POSTGRES_DB:-absensi}
+      FIREBASE_USERNAME: ${FIREBASE_USERNAME:-admin}
+      FIREBASE_PASSWORD: ${FIREBASE_PASSWORD:-}
+      BACKUP_DIR: /backups
+      FROM_JSON: ${FROM_JSON:-}
+      FORCE: ${FORCE:-false}
+    volumes:
+      - ./backups:/backups
+    command: ["bun", "scripts/migrate-firebase.ts"]
+
+volumes:
+  absensi-pgdata:
