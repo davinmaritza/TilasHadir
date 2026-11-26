@@ -1,7 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { createHash, randomBytes } from 'crypto';
 import { sql } from './db';
-import { clientIp, forbidden, HttpError, log, toAuthEmail } from './util';
+import { clientIp, forbidden, HttpError, log, toAuthEmail, validateCsrfHeaders } from './util';
 
 export const COOKIE_NAME = 'absensi_sid';
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 14);
@@ -175,19 +175,14 @@ export const requireSuperAdmin: RequestHandler = (req, _res, next) => {
  * Browser lain (situs jahat) tidak bisa menambahkan header ini tanpa izin CORS.
  */
 export function csrfGuard(req: Request, res: Response, next: NextFunction) {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (req.headers['x-requested-with'] !== 'absensi') {
-    return res.status(403).json({ error: 'Permintaan ditolak (CSRF).' });
-  }
-  const origin = req.headers.origin;
-  if (origin) {
-    try {
-      const host = req.headers['x-forwarded-host'] || req.headers.host;
-      if (new URL(origin).host !== host) return res.status(403).json({ error: 'Origin tidak diizinkan.' });
-    } catch {
-      return res.status(403).json({ error: 'Origin tidak valid.' });
-    }
-  }
+  const errMsg = validateCsrfHeaders({
+    method: req.method,
+    requestedWith: req.headers['x-requested-with'],
+    origin: req.headers.origin,
+    forwardedHost: req.headers['x-forwarded-host'],
+    host: req.headers.host,
+  });
+  if (errMsg) return res.status(403).json({ error: errMsg });
   next();
 }
 

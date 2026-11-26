@@ -227,4 +227,65 @@ export function rateLimit(limiter: RateLimiter, keyFn: (req: Request) => string,
   };
 }
 
+/** Decode data URL gambar hanya bila nilainya berupa `data:...` (mengabaikan URL media atau string kosong). */
+export function decodeOptionalDataImage(
+  v: unknown,
+  field: string,
+  maxBytes: number
+): { data: Buffer; mime: string } | null {
+  if (typeof v !== 'string') return null;
+  const trimmed = v.trim();
+  if (!trimmed.startsWith('data:')) return null;
+  return decodeImage(trimmed, field, maxBytes);
+}
+
+// ---------------------------------------------------------------- CSV & keamanan HTTP
+/** Netralkan karakter awal rumus Excel/CSV (`= + - @ \t \r`) untuk mencegah formula injection. */
+export function safeCell(v: unknown): string {
+  const s = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
+/** Escape satu sel CSV lengkap dengan proteksi formula injection. */
+export function csvCell(v: unknown): string {
+  const s = safeCell(v);
+  return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** Ambil host pertama dari header proxy (`x-forwarded-host` / `host`). */
+export function resolveRequestHost(rawHost: string | string[] | undefined): string {
+  const first = Array.isArray(rawHost) ? rawHost[0] : rawHost;
+  return String(first ?? '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+}
+
+/** Validasi CSRF berbasis header khusus & pencocokan Origin terhadap Host request. */
+export function validateCsrfHeaders(headers: {
+  method: string;
+  requestedWith?: string | string[];
+  origin?: string | string[];
+  forwardedHost?: string | string[];
+  host?: string | string[];
+}): string | null {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(headers.method)) return null;
+  if (headers.requestedWith !== 'absensi') {
+    return 'Permintaan ditolak (CSRF).';
+  }
+  const originRaw = Array.isArray(headers.origin) ? headers.origin[0] : headers.origin;
+  if (originRaw) {
+    try {
+      const originHost = new URL(originRaw).host.toLowerCase();
+      const expectedHost = resolveRequestHost(headers.forwardedHost || headers.host);
+      if (!expectedHost || originHost !== expectedHost) {
+        return 'Origin tidak diizinkan.';
+      }
+    } catch {
+      return 'Origin tidak valid.';
+    }
+  }
+  return null;
+}
+
 export const clientIp = (req: Request) => req.ip || req.socket.remoteAddress || 'unknown';

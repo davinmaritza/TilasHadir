@@ -30,7 +30,7 @@ const FORMATS: Array<{ id: ReportFormat; label: string; hint: string; icon: type
   { id: 'csv', label: 'CSV', hint: 'Data mentah', icon: FileType2 },
 ];
 
-const inputCls = 'w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700';
+const inputCls = 'w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2362E4]';
 
 export function ExportReportDialog({ classOptions, initialDate, initialClass, onClose }: Props) {
   const today = getLocalDateKey();
@@ -102,15 +102,20 @@ export function ExportReportDialog({ classOptions, initialDate, initialClass, on
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-title"
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-xl shadow-2xl"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-white rounded-2xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h2 id="export-title" className="text-base font-semibold text-slate-900">Export Laporan Absensi</h2>
+            <h2 id="export-title" className="text-base font-semibold text-[#242426]">Export Laporan Absensi</h2>
             <p className="text-xs text-slate-500">Pilih jenis laporan, periode, kelas, dan format file.</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg" aria-label="Tutup">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition-colors"
+            aria-label="Tutup"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -125,10 +130,10 @@ export function ExportReportDialog({ classOptions, initialDate, initialClass, on
                   type="button"
                   onClick={() => setType(t.id)}
                   aria-pressed={type === t.id}
-                  className={`text-left p-3 rounded-lg border transition-colors ${type === t.id ? 'border-blue-700 bg-blue-50 ring-1 ring-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                  className={`text-left p-3 rounded-xl border transition-colors ${type === t.id ? 'border-[#2362E4] bg-[#2362E4]/5 ring-1 ring-[#2362E4]' : 'border-slate-200 hover:bg-slate-50'}`}
                 >
-                  <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    <t.icon className="w-4 h-4 text-blue-700" /> {t.label}
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[#242426]">
+                    <t.icon className="w-4 h-4 text-[#2362E4]" /> {t.label}
                   </span>
                   <span className="block mt-1 text-[11px] leading-snug text-slate-500">{t.hint}</span>
                 </button>
@@ -161,7 +166,7 @@ export function ExportReportDialog({ classOptions, initialDate, initialClass, on
                 </div>
                 <div className="sm:col-span-2 flex flex-wrap gap-1.5">
                   {([['week', 'Minggu ini'], ['month', 'Bulan ini'], ['sem1', 'Semester Ganjil'], ['sem2', 'Semester Genap']] as const).map(([k, l]) => (
-                    <button key={k} type="button" onClick={() => setPreset(k)} className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md">
+                    <button key={k} type="button" onClick={() => setPreset(k)} className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">
                       {l}
                     </button>
                   ))}
@@ -187,9 +192,9 @@ export function ExportReportDialog({ classOptions, initialDate, initialClass, on
                   type="button"
                   onClick={() => setFormat(f.id)}
                   aria-pressed={format === f.id}
-                  className={`p-3 rounded-lg border text-left transition-colors ${format === f.id ? 'border-blue-700 bg-blue-50 ring-1 ring-blue-700' : 'border-slate-200 hover:bg-slate-50'}`}
+                  className={`p-3 rounded-xl border text-left transition-colors ${format === f.id ? 'border-[#2362E4] bg-[#2362E4]/5 ring-1 ring-[#2362E4]' : 'border-slate-200 hover:bg-slate-50'}`}
                 >
-                  <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-[#242426]">
                     <f.icon className={`w-4 h-4 ${f.id === 'xlsx' ? 'text-emerald-700' : f.id === 'pdf' ? 'text-red-600' : 'text-slate-500'}`} /> {f.label}
                   </span>
                   <span className="block mt-0.5 text-[11px] text-slate-500">{f.hint}</span>
@@ -199,7 +204,7 @@ export function ExportReportDialog({ classOptions, initialDate, initialClass, on
           </fieldset>
 
           {format !== 'csv' && (
-            <details className="rounded-lg border border-slate-200">
+            <details className="rounded-xl border border-slate-200">
               <summary className="px-3 py-2.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
                 Tanda tangan (opsional, tersimpan di browser ini)
               </summary>
@@ -220,11 +225,11 @@ export function ExportReportDialog({ classOptions, initialDate, initialClass, on
           )}
         </div>
 
-        <div className="px-5 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 rounded-b-xl">
-          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg">
+        <div className="px-5 py-4 border-t border-slate-200 bg-[#F9F9FA] flex items-center justify-end gap-2 rounded-b-2xl">
+          <button type="button" onClick={onClose} className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors">
             Batal
           </button>
-          <button type="button" onClick={download} className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg">
+          <button type="button" onClick={download} className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#2362E4] hover:bg-[#0D3AD5] rounded-xl transition-colors">
             <Download className="w-4 h-4" /> Unduh {FORMATS.find((f) => f.id === format)!.label}
           </button>
         </div>

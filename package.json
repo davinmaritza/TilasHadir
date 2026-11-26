@@ -8,6 +8,7 @@
     "dev:server": "bun --watch server/index.ts",
     "build": "vite build",
     "start": "bun server/index.ts",
+    "test": "bun test",
     "typecheck": "tsc --noEmit",
     "migrate:firebase": "bun scripts/migrate-firebase.ts"
   },

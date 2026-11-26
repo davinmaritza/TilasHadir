@@ -34,7 +34,7 @@ export function NewsTicker({
     }
 
     return [
-      `Selamat datang di Portal Absensi Wajah ${settings.schoolName} — Jurusan ${settings.department}.`,
+      `Selamat datang di Portal TilasHadir ${settings.schoolName} — Jurusan ${settings.department}.`,
       `Jadwal resmi sekolah: Absen masuk pukul ${settings.entryTime} WIB, batas keterlambatan ${settings.lateCutoffTime} WIB, dan absen pulang pukul ${settings.exitTime} WIB.`,
       `Rekap kehadiran hari ini: ${todayPresentCount} dari ${activeStudentCount} siswa aktif telah tercatat hadir melalui sistem biometrik wajah.`,
       'Siswa diharapkan melepas masker dan menghadap lurus ke kamera saat melakukan pemindaian absen masuk maupun absen pulang.',

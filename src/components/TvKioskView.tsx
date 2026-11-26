@@ -14,11 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import {
+  captureFaceSnapshot,
   detectAllFacesInFrame,
   findBestStudentMatch,
   loadFaceModels,
-  type FaceBox,
 } from '../lib/faceRecognition';
+import { useCameraStream } from '../hooks/useCameraStream';
 import { getLocalDateKey, recordFaceAttendance, updateSchoolSettings } from '../lib/dataService';
 import {
   CardSlots,
@@ -72,26 +73,6 @@ interface TvEvent {
   alreadyRecorded: boolean;
   mode: AttendanceScanMode;
   simulated?: boolean;
-}
-
-/** Potong area wajah dari video (dengan sedikit ruang) untuk foto bukti. */
-function captureFace(video: HTMLVideoElement, box: FaceBox): string {
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
-  if (!vw || !vh) return '';
-  const size = Math.max(box.width, box.height) * 1.6;
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2 - box.height * 0.05;
-  const sx = Math.max(0, Math.min(vw - size, cx - size / 2));
-  const sy = Math.max(0, Math.min(vh - size, cy - size / 2));
-  const s = Math.min(size, vw, vh);
-  const canvas = document.createElement('canvas');
-  canvas.width = 360;
-  canvas.height = 360;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
-  ctx.drawImage(video, sx, sy, s, s, 0, 0, 360, 360);
-  return canvas.toDataURL('image/jpeg', 0.8);
 }
 
 function initials(name: string): string {
@@ -253,9 +234,18 @@ export function TvKioskView({
   onChangeScanMode,
   onExit,
 }: TvKioskViewProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const {
+    videoRef,
+    cameraActive,
+    cameraError,
+    setCameraError,
+    startCamera,
+    stopCamera,
+  } = useCameraStream({
+    permissionErrorMessage:
+      'Kamera tidak terdeteksi atau akses ditolak browser. Periksa kabel kamera lalu coba lagi.',
+  });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
   const processingRef = useRef(false);
   const gateRef = useRef(createAppearanceGate());
   const simGateRef = useRef(createAppearanceGate());
@@ -263,8 +253,6 @@ export function TvKioskView({
   const eventKeyRef = useRef(0);
 
   const [modelsReady, setModelsReady] = useState(false);
-  const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
   const [, setSlotsVersion] = useState(0);
   const [override, setOverride] = useState<TvOverride>('auto');
   const [simulating, setSimulating] = useState(false);
@@ -336,31 +324,6 @@ export function TvKioskView({
     return () => window.clearTimeout(t);
   }, [dueAt, bump]);
 
-  // ---------------------------------------------------------------- kamera
-  const stopCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    setCameraActive(false);
-  }, []);
-
-  const startCamera = useCallback(async () => {
-    setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      setCameraActive(true);
-    } catch {
-      setCameraError('Kamera tidak terdeteksi atau akses ditolak browser. Periksa kabel kamera lalu coba lagi.');
-    }
-  }, []);
-
   // Muat model lalu langsung nyalakan kamera — TV tidak perlu diklik.
   useEffect(() => {
     let mounted = true;
@@ -375,7 +338,7 @@ export function TvKioskView({
       mounted = false;
       stopCamera();
     };
-  }, [startCamera, stopCamera]);
+  }, [startCamera, stopCamera, setCameraError]);
 
   // Jaga layar TV tetap menyala selama halaman terbuka.
   useEffect(() => {
@@ -477,7 +440,21 @@ export function TvKioskView({
         ctx.fillText(label, x + 10, ly + fs + 2);
 
         // Rombongan: semua wajah di frame diproses paralel
-        if (match) jobs.push(handleMatch(match, face.descriptor, captureFace(video, face.box)));
+        if (match) {
+          jobs.push(
+            handleMatch(
+              match,
+              face.descriptor,
+              captureFaceSnapshot(video, face.box, {
+                outputSize: 360,
+                paddingRatio: 0.6,
+                squareBox: true,
+                verticalBias: 0.05,
+                quality: 0.8,
+              })
+            )
+          );
+        }
       }
       await Promise.all(jobs);
     } catch (err) {

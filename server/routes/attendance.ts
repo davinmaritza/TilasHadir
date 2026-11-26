@@ -10,6 +10,7 @@ import {
   bigId,
   body,
   bufToFloat32,
+  csvCell,
   dateKey,
   euclidean,
   HttpError,
@@ -192,6 +193,7 @@ attendanceRouter.post(
               ${status}, 'manual_admin', 100, ${notes}, ${req.user!.id})
       ON CONFLICT (student_id, date) WHERE student_id IS NOT NULL DO UPDATE SET
         status = EXCLUDED.status, notes = EXCLUDED.notes, updated_by = ${req.user!.id},
+        check_in = coalesce(attendance.check_in, EXCLUDED.check_in),
         check_out = coalesce(EXCLUDED.check_out, attendance.check_out),
         check_out_method = CASE WHEN EXCLUDED.check_out IS NOT NULL THEN 'manual_admin' ELSE attendance.check_out_method END,
         check_out_confidence = CASE WHEN EXCLUDED.check_out IS NOT NULL THEN 100 ELSE attendance.check_out_confidence END
@@ -209,14 +211,19 @@ attendanceRouter.patch(
     const b = body(req);
     const status = oneOf(b.status, 'Status', STATUSES);
     const notes = optStr(b.notes, 'Catatan', 200);
+    const backfillCheckIn = status === 'Hadir' || status === 'Terlambat' ? schoolNow().timeStr : null;
     let rows;
     if (b.checkOutTimeStr !== undefined) {
       const co = optTime(b.checkOutTimeStr, 'Jam pulang');
-      rows = await sql`UPDATE attendance SET status = ${status}, notes = ${notes}, check_out = ${co},
+      rows = await sql`UPDATE attendance SET status = ${status}, notes = ${notes},
+                       check_in = coalesce(check_in, ${backfillCheckIn}),
+                       check_out = ${co},
                        check_out_method = ${co ? 'manual_admin' : null}, check_out_confidence = ${co ? 100 : 0},
                        updated_by = ${req.user!.id} WHERE id = ${id} RETURNING id`;
     } else {
-      rows = await sql`UPDATE attendance SET status = ${status}, notes = ${notes}, updated_by = ${req.user!.id}
+      rows = await sql`UPDATE attendance SET status = ${status}, notes = ${notes},
+                       check_in = coalesce(check_in, ${backfillCheckIn}),
+                       updated_by = ${req.user!.id}
                        WHERE id = ${id} RETURNING id`;
     }
     if (!rows.length) throw notFound('Data absensi tidak ditemukan.');
@@ -282,13 +289,6 @@ attendanceRouter.post(
 );
 
 // ---------------------------------------------------------------- laporan
-const csvCell = (v: unknown) => {
-  let s = String(v ?? '');
-  // Cegah CSV/formula injection di Excel
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
 // Rekap bulanan per siswa: GET /reports/monthly.csv?month=2026-11&className=XI%20RPL%201
 attendanceRouter.get(
   '/reports/monthly.csv',

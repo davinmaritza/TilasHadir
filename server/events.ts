@@ -15,6 +15,7 @@ export interface ChangeEvent {
 interface Client {
   res: Response;
   userId: string;
+  sessionId?: string;
   isAdmin: boolean;
 }
 
@@ -39,7 +40,12 @@ export function sseHandler(req: Request, res: Response) {
   res.write('retry: 3000\n\n');
   res.write(`event: ready\ndata: {}\n\n`);
 
-  const client: Client = { res, userId: user.id, isAdmin: user.role === 'admin' || user.isSuperAdmin };
+  const client: Client = {
+    res,
+    userId: user.id,
+    sessionId: req.sessionId,
+    isAdmin: user.role === 'admin' || user.isSuperAdmin,
+  };
   clients.add(client);
   req.on('close', () => clients.delete(client));
 }
@@ -56,12 +62,21 @@ export function broadcast(evt: ChangeEvent, opts?: { adminOnly?: boolean }) {
   }
 }
 
-/** Putuskan semua koneksi SSE milik user (mis. setelah akun dinonaktifkan). */
-export function disconnectUser(userId: string) {
+/** Putuskan koneksi SSE milik user (opsional kecuali sesi aktif saat ini). */
+export function disconnectUser(userId: string, exceptSessionId?: string) {
   for (const c of clients) {
-    if (c.userId === userId) {
+    if (c.userId === userId && (!exceptSessionId || c.sessionId !== exceptSessionId)) {
       c.res.end();
       clients.delete(c);
+    }
+  }
+}
+
+/** Selaraskan status admin pada koneksi SSE aktif milik user. */
+export function updateSseUserRole(userId: string, isAdmin: boolean) {
+  for (const c of clients) {
+    if (c.userId === userId) {
+      c.isAdmin = isAdmin;
     }
   }
 }

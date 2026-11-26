@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { sql } from '../db';
 import { audit, requireAdmin, requireAuth } from '../auth';
 import { broadcast } from '../events';
-import { ah, badRequest, body, bool, dateKey, decodeImage, int, notFound, oneOf, optStr, optTime, str, time, toAuthEmail, uuid } from '../util';
+import { ah, badRequest, body, bool, dateKey, decodeImage, decodeOptionalDataImage, int, notFound, oneOf, optStr, optTime, str, time, toAuthEmail, uuid } from '../util';
 
 export const contentRouter = Router();
 
@@ -220,9 +220,7 @@ contentRouter.put(
     const b = body(req);
     const v = galleryInput(b);
     // imageDataUrl berupa URL /api/media/... berarti gambar tidak diganti
-    const img = typeof b.imageDataUrl === 'string' && b.imageDataUrl.startsWith('data:')
-      ? decodeImage(b.imageDataUrl, 'Foto', GALLERY_MAX)
-      : null;
+    const img = decodeOptionalDataImage(b.imageDataUrl, 'Foto', GALLERY_MAX);
     const rows = img
       ? await sql`UPDATE gallery SET title = ${v.title}, caption = ${v.caption}, active = ${v.active},
                   sort_order = ${v.sort_order}, image = ${img.data}, image_mime = ${img.mime}
@@ -345,8 +343,8 @@ contentRouter.put(
     const b = body(req);
     const v = displayInput(b);
     // imageDataUrl: data:... = ganti gambar, '' = hapus gambar, URL /api/media/... = tidak diubah
-    const raw = typeof b.imageDataUrl === 'string' ? b.imageDataUrl : undefined;
-    const img = raw && raw.startsWith('data:') ? decodeImage(raw, 'Gambar', DISPLAY_IMG_MAX) : null;
+    const raw = typeof b.imageDataUrl === 'string' ? b.imageDataUrl.trim() : undefined;
+    const img = decodeOptionalDataImage(raw, 'Gambar', DISPLAY_IMG_MAX);
     const removeImage = raw === '' && v.kind !== 'sponsor';
     const rows = await sql`UPDATE display_items SET
         kind = ${v.kind}, title = ${v.title}, body = ${v.body}, event_date = ${v.event_date},

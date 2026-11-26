@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { detectSingleFaceDescriptor, loadFaceModels } from '../lib/faceRecognition';
+import { useCameraStream } from '../hooks/useCameraStream';
 import { enrollStudentFace } from '../lib/dataService';
 import type { FaceAngleKey, Student } from '../types/attendance';
 
@@ -105,11 +106,21 @@ function getInitialActiveAngle(student: Student): FaceAngleKey {
 }
 
 export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModalProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
+  const {
+    videoRef,
+    cameraActive,
+    cameraError,
+    setCameraError,
+    startCamera,
+    stopCamera,
+  } = useCameraStream({
+    idealWidth: 640,
+    idealHeight: 480,
+    permissionErrorMessage:
+      'Kamera tidak dapat diakses. Pastikan izin kamera aktif atau gunakan unggah foto.',
+  });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [cameraActive, setCameraActive] = useState(false);
   const [modelsReady, setModelsReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -135,35 +146,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
       mounted = false;
       stopCamera();
     };
-  }, []);
-
-  function stopCamera() {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-    setCameraActive(false);
-  }
-
-  async function startCamera() {
-    setErrorMsg(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-      setCameraActive(true);
-    } catch {
-      setErrorMsg(
-        'Kamera tidak dapat diakses. Pastikan izin kamera aktif atau gunakan unggah foto.'
-      );
-    }
-  }
+  }, [stopCamera]);
 
   function applyCapturedAngle(
     angle: FaceAngleKey,
@@ -197,6 +180,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
     if (!videoRef.current || !modelsReady) return;
     setBusy(true);
     setErrorMsg(null);
+    setCameraError(null);
     setStatusMsg(null);
     try {
       const isFront = activeAngle === 'front';
@@ -227,6 +211,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
     if (!file) return;
     setBusy(true);
     setErrorMsg(null);
+    setCameraError(null);
     setStatusMsg(null);
 
     try {
@@ -268,6 +253,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
 
   function handleClearAngle(angle: FaceAngleKey) {
     setErrorMsg(null);
+    setCameraError(null);
     setStatusMsg(null);
     setSlots((prev) => ({
       ...prev,
@@ -284,6 +270,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
     }
     setBusy(true);
     setErrorMsg(null);
+    setCameraError(null);
     try {
       await enrollStudentFace(student.id, {
         frontDescriptor,
@@ -312,14 +299,14 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
       aria-modal="true"
       aria-labelledby="enroll-modal-title"
     >
-      <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden my-auto">
+      <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden my-auto">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div>
             <div className="flex items-center gap-2.5">
-              <h3 id="enroll-modal-title" className="text-base font-semibold text-slate-900">
+              <h3 id="enroll-modal-title" className="text-base font-semibold text-[#242426]">
                 Pendaftaran Wajah 3 Sudut
               </h3>
-              <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+              <span className="text-xs font-mono font-medium px-2.5 py-0.5 rounded-full bg-[#2362E4]/10 text-[#2362E4] border border-[#A1D1F8] tabular-nums">
                 {capturedCount}/3 sudut
               </span>
             </div>
@@ -333,7 +320,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
               stopCamera();
               onClose();
             }}
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg transition-colors"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
             aria-label="Tutup modal"
           >
             <X className="w-5 h-5" />
@@ -341,14 +328,17 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
         </div>
 
         <div className="p-6 space-y-5">
-          {errorMsg && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-              {errorMsg}
+          {(errorMsg || cameraError) && (
+            <div
+              role="alert"
+              className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700"
+            >
+              {errorMsg || cameraError}
             </div>
           )}
 
-          {statusMsg && !errorMsg && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 flex items-center gap-2">
+          {statusMsg && !errorMsg && !cameraError && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>{statusMsg}</span>
             </div>
@@ -373,9 +363,9 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
                       setActiveAngle(cfg.key);
                     }
                   }}
-                  className={`relative p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                  className={`relative p-3 rounded-xl border text-left transition-all cursor-pointer ${
                     isActive
-                      ? 'border-blue-700 bg-blue-50/50 ring-1 ring-blue-700'
+                      ? 'border-[#2362E4] bg-[#2362E4]/5 ring-1 ring-[#2362E4]'
                       : isCaptured
                         ? 'border-emerald-200 bg-emerald-50/40 hover:border-emerald-300'
                         : 'border-slate-200 bg-white hover:border-slate-300'
@@ -500,7 +490,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
                   type="button"
                   onClick={startCamera}
                   disabled={!modelsReady || busy}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-medium text-white bg-[#2362E4] hover:bg-[#0D3AD5] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
                 >
                   <Camera className="w-4 h-4" />
                   Buka Webcam
@@ -511,7 +501,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
                     type="button"
                     onClick={handleCaptureFromCamera}
                     disabled={busy}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-medium text-white bg-[#2362E4] hover:bg-[#0D3AD5] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
                   >
                     {busy ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -524,7 +514,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
                     type="button"
                     onClick={stopCamera}
                     disabled={busy}
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="w-4 h-4" />
                     Matikan Webcam
@@ -532,7 +522,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
                 </>
               )}
 
-              <label className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors whitespace-nowrap shrink-0">
+              <label className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl cursor-pointer transition-colors whitespace-nowrap shrink-0">
                 <Upload className="w-4 h-4" />
                 Unggah Foto ({activeMeta.shortLabel})
                 <input
@@ -548,7 +538,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-200 bg-[#F9F9FA]">
           <p className="text-xs text-slate-500">
             Tips: Untuk samping kanan/kiri, tolehkan wajah ~30–45° agar fitur wajah tetap terbaca akurat.
           </p>
@@ -559,7 +549,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
                 stopCamera();
                 onClose();
               }}
-              className="px-4 py-2 text-sm font-medium text-slate-700 hover:text-slate-900 rounded-lg transition-colors whitespace-nowrap"
+              className="min-h-[44px] px-4 py-2 text-sm font-medium text-slate-700 hover:text-slate-900 rounded-xl transition-colors whitespace-nowrap"
             >
               Batal
             </button>
@@ -567,7 +557,7 @@ export function FaceEnrollModal({ student, onClose, onSuccess }: FaceEnrollModal
               type="button"
               onClick={handleSaveEnrollment}
               disabled={!canSave || busy}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 text-sm font-medium text-white bg-[#2362E4] hover:bg-[#0D3AD5] disabled:opacity-50 rounded-xl transition-colors whitespace-nowrap"
             >
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               Simpan Wajah ({capturedCount}/3 Sudut)

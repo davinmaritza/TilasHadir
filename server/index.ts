@@ -74,7 +74,8 @@ api.get('/health', async (_req, res) => {
     await sql`SELECT 1`;
     res.json({ ok: true, database: 'ok', uptimeSec: Math.round((Date.now() - startedAt) / 1000), sse: sseClientCount() });
   } catch (e) {
-    res.status(503).json({ ok: false, database: 'error', error: String(e) });
+    log.error('[health] pemeriksaan database gagal', e);
+    res.status(503).json({ ok: false, database: 'error' });
   }
 });
 api.get('/events', requireAuth, sseHandler);

@@ -4,17 +4,50 @@
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-brand-primary: #2362e4;
+  --color-brand-hover: #0d3ad5;
+  --color-brand-soft: #a1d1f8;
+  --color-surface-canvas: #f9f9fa;
+  --color-ink-primary: #242426;
 }
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+  }
+
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: var(--color-surface-canvas);
+    color: var(--color-ink-primary);
+    overscroll-behavior: none;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+  }
+
+  button, a, [role="button"] {
+    touch-action: manipulation;
+  }
+
+  button, [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  @media (pointer: coarse) {
+    input, textarea, select {
+      font-size: 16px;
+    }
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 2px;
   }
 }
 
@@ -38,7 +71,12 @@
   will-change: transform;
 }
 
-.news-marquee-wrapper:hover .animate-news-marquee,
+@media (hover: hover) and (pointer: fine) {
+  .news-marquee-wrapper:hover .animate-news-marquee {
+    animation-play-state: paused;
+  }
+}
+
 .animate-news-marquee.is-paused {
   animation-play-state: paused;
 }

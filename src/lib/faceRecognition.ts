@@ -1,5 +1,7 @@
 import * as faceapi from '@vladmandic/face-api';
-import type { FaceAngleKey, Student } from '../types/attendance';
+import { findBestStudentMatch, getEnrolledAngleCount, type FaceMatchResult } from './faceMatcher';
+
+export { findBestStudentMatch, getEnrolledAngleCount, type FaceMatchResult };
 
 let modelsLoaded = false;
 let modelsLoadingPromise: Promise<void> | null = null;
@@ -17,37 +19,18 @@ export interface DetectedFaceResult {
   thumbnailDataUrl: string;
 }
 
-export interface FaceMatchResult {
-  student: Student;
-  distance: number;
-  confidence: number;
-  matchedAngle: FaceAngleKey;
-}
-
 export interface DetectSingleFaceOptions {
   inputSize?: 320 | 416;
   scoreThreshold?: number;
   retrySideSensitive?: boolean;
 }
 
-export function getEnrolledAngleCount(student: Student): number {
-  let count = 0;
-  if (Array.isArray(student.faceDescriptor) && student.faceDescriptor.length === 128) {
-    count += 1;
-  }
-  if (
-    Array.isArray(student.faceDescriptorRight) &&
-    student.faceDescriptorRight.length === 128
-  ) {
-    count += 1;
-  }
-  if (
-    Array.isArray(student.faceDescriptorLeft) &&
-    student.faceDescriptorLeft.length === 128
-  ) {
-    count += 1;
-  }
-  return count;
+export interface CaptureFaceOptions {
+  outputSize?: number;
+  paddingRatio?: number;
+  squareBox?: boolean;
+  verticalBias?: number;
+  quality?: number;
 }
 
 export async function loadFaceModels(): Promise<void> {
@@ -76,32 +59,58 @@ export function areModelsLoaded(): boolean {
   return modelsLoaded;
 }
 
+/** Crop a face region from video/image/canvas into a square JPEG data URL. */
+export function captureFaceSnapshot(
+  source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
+  box: FaceBox,
+  options?: CaptureFaceOptions
+): string {
+  const sourceWidth = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
+  const sourceHeight = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+  if (!sourceWidth || !sourceHeight) return '';
+
+  const outputSize = options?.outputSize ?? 160;
+  const quality = options?.quality ?? 0.72;
+
+  let sx: number;
+  let sy: number;
+  let sw: number;
+  let sh: number;
+
+  if (options?.squareBox) {
+    const size = Math.max(box.width, box.height) * (1 + (options.paddingRatio ?? 0.6));
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2 - box.height * (options.verticalBias ?? 0.05);
+    const clampedSize = Math.min(size, sourceWidth, sourceHeight);
+    sx = Math.max(0, Math.min(sourceWidth - clampedSize, cx - clampedSize / 2));
+    sy = Math.max(0, Math.min(sourceHeight - clampedSize, cy - clampedSize / 2));
+    sw = clampedSize;
+    sh = clampedSize;
+  } else {
+    const padRatio = options?.paddingRatio ?? 0.25;
+    const padX = box.width * padRatio;
+    const padY = box.height * padRatio;
+    sx = Math.max(0, box.x - padX);
+    sy = Math.max(0, box.y - padY);
+    sw = Math.min(sourceWidth - sx, box.width + padX * 2);
+    sh = Math.min(sourceHeight - sy, box.height + padY * 2);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outputSize;
+  canvas.height = outputSize;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, outputSize, outputSize);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
 export function captureCroppedThumbnail(
   source: HTMLVideoElement | HTMLImageElement | HTMLCanvasElement,
   box: FaceBox
 ): string {
-  const sourceWidth =
-    source instanceof HTMLVideoElement ? source.videoWidth : source.width;
-  const sourceHeight =
-    source instanceof HTMLVideoElement ? source.videoHeight : source.height;
-
-  if (!sourceWidth || !sourceHeight) return '';
-
-  const padX = box.width * 0.25;
-  const padY = box.height * 0.25;
-  const sx = Math.max(0, box.x - padX);
-  const sy = Math.max(0, box.y - padY);
-  const sw = Math.min(sourceWidth - sx, box.width + padX * 2);
-  const sh = Math.min(sourceHeight - sy, box.height + padY * 2);
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 160;
-  canvas.height = 160;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return '';
-
-  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, 160, 160);
-  return canvas.toDataURL('image/jpeg', 0.72);
+  return captureFaceSnapshot(source, box, { outputSize: 160, paddingRatio: 0.25, quality: 0.72 });
 }
 
 export async function detectSingleFaceDescriptor(
@@ -140,9 +149,7 @@ export async function detectSingleFaceDescriptor(
     height: detection.detection.box.height,
   };
 
-  const descriptor = Array.from(detection.descriptor).map((v) =>
-    Number(v.toFixed(6))
-  );
+  const descriptor = Array.from(detection.descriptor).map((v) => Number(v.toFixed(6)));
   const thumbnailDataUrl = captureCroppedThumbnail(input, box);
 
   return { descriptor, box, thumbnailDataUrl };
@@ -170,65 +177,4 @@ export async function detectAllFacesInFrame(
       height: det.detection.box.height,
     },
   }));
-}
-
-export function findBestStudentMatch(
-  descriptor: Float32Array | number[],
-  students: Student[],
-  threshold: number
-): FaceMatchResult | null {
-  const enrolled = students.filter(
-    (s) => s.active && Array.isArray(s.faceDescriptor) && s.faceDescriptor.length === 128
-  );
-  if (enrolled.length === 0) return null;
-
-  const queryVec = descriptor instanceof Float32Array ? descriptor : new Float32Array(descriptor);
-
-  let bestStudent: Student | null = null;
-  let bestDistance = Infinity;
-  let bestAngle: FaceAngleKey = 'front';
-
-  for (const student of enrolled) {
-    const angleVectors: Array<{ angle: FaceAngleKey; vec: number[] }> = [
-      { angle: 'front', vec: student.faceDescriptor },
-    ];
-    if (
-      Array.isArray(student.faceDescriptorRight) &&
-      student.faceDescriptorRight.length === 128
-    ) {
-      angleVectors.push({ angle: 'right', vec: student.faceDescriptorRight });
-    }
-    if (
-      Array.isArray(student.faceDescriptorLeft) &&
-      student.faceDescriptorLeft.length === 128
-    ) {
-      angleVectors.push({ angle: 'left', vec: student.faceDescriptorLeft });
-    }
-
-    for (const candidate of angleVectors) {
-      const targetVec = new Float32Array(candidate.vec);
-      const dist = faceapi.euclideanDistance(queryVec, targetVec);
-      if (dist < bestDistance) {
-        bestDistance = dist;
-        bestStudent = student;
-        bestAngle = candidate.angle;
-      }
-    }
-  }
-
-  if (!bestStudent || bestDistance > threshold) {
-    return null;
-  }
-
-  const confidence = Math.max(
-    0,
-    Math.min(100, Math.round((1 - bestDistance / 1.0) * 100))
-  );
-
-  return {
-    student: bestStudent,
-    distance: bestDistance,
-    confidence,
-    matchedAngle: bestAngle,
-  };
 }

@@ -7,7 +7,7 @@ import {
   badRequest,
   body,
   bool,
-  decodeImage,
+  decodeOptionalDataImage,
   descriptorToB64,
   encodeDescriptor,
   HttpError,
@@ -65,8 +65,10 @@ function isUniqueViolation(e: unknown) {
 
 async function emitStudent(id: string) {
   const rows = await sql`SELECT ${STUDENT_COLS} FROM students WHERE id = ${id}`;
-  if (rows.length) broadcast({ topic: 'students', op: 'upsert', data: mapStudent(rows[0]) });
-  return rows[0] ? mapStudent(rows[0]) : null;
+  if (!rows.length) return null;
+  const student = mapStudent(rows[0]);
+  broadcast({ topic: 'students', op: 'upsert', data: student });
+  return student;
 }
 
 studentsRouter.get(
@@ -188,10 +190,7 @@ studentsRouter.put(
     if (!front) throw badRequest('Vektor wajah tampak depan harus tepat 128 dimensi.');
     const right = encodeDescriptor(b.rightDescriptor, 'Vektor wajah kanan');
     const left = encodeDescriptor(b.leftDescriptor, 'Vektor wajah kiri');
-    const photo =
-      typeof b.photoDataUrl === 'string' && b.photoDataUrl.startsWith('data:')
-        ? decodeImage(b.photoDataUrl, 'Foto wajah', PHOTO_MAX)
-        : null;
+    const photo = decodeOptionalDataImage(b.photoDataUrl, 'Foto wajah', PHOTO_MAX);
     const rows = photo
       ? await sql`UPDATE students SET face_front = ${front}, face_right = ${right}, face_left = ${left},
                   photo = ${photo.data}, photo_mime = ${photo.mime}, face_enrolled_at = now()

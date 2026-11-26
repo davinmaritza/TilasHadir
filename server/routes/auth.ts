@@ -14,7 +14,7 @@ import {
   revokeUserSessions,
   verifyPassword,
 } from '../auth';
-import { broadcast, disconnectUser } from '../events';
+import { broadcast, disconnectUser, updateSseUserRole } from '../events';
 import {
   ah,
   badRequest,
@@ -180,6 +180,7 @@ authRouter.post(
     if (!u || !(await verifyPassword(current, u.password_hash))) throw badRequest('Password lama tidak sesuai.');
     await sql`UPDATE users SET password_hash = ${await hashPassword(next)}, password_changed_at = now() WHERE id = ${req.user!.id}`;
     await revokeUserSessions(req.user!.id, req.sessionId);
+    disconnectUser(req.user!.id, req.sessionId);
     audit(req, 'auth.change_password', 'users', req.user!.id);
     res.json({ ok: true });
   })
@@ -247,6 +248,8 @@ authRouter.patch(
                            WHERE id = ${id} AND NOT is_super_admin RETURNING id`;
     if (rows.length === 0) throw notFound('Akun tidak ditemukan.');
     invalidateUserCache(id);
+    updateSseUserRole(id, role === 'admin');
+    if (role === 'teacher') disconnectUser(id);
     audit(req, 'users.role', 'users', id, { role });
     broadcast({ topic: 'users', op: 'reload' }, { adminOnly: true });
     broadcast({ topic: 'settings', op: 'reload' });
