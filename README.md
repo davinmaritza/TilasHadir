@@ -3,16 +3,16 @@
   <h1>TilasHadir</h1>
   <p><strong>Sistem Presensi Wajah · SMKN 13 Bandung</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
-    <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React" />
-    <img src="https://img.shields.io/badge/Bun-1.x-F9F1E1?logo=bun&logoColor=black" alt="Bun" />
-    <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
-    <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker" />
+    <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+    <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
+    <img src="https://img.shields.io/badge/Bun-1.x-F9F1E1?style=flat-square&logo=bun&logoColor=black" alt="Bun" />
+    <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+    <img src="https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Docker" />
   </p>
   <p>
-    <img src="https://img.shields.io/badge/tests-36%20passing-22C55E" alt="36 tests passing" />
-    <img src="https://img.shields.io/badge/build-passing-22C55E" alt="build passing" />
-    <img src="https://img.shields.io/badge/license-internal-6B7280" alt="internal" />
+    <img src="https://img.shields.io/badge/tests-36_passing-22C55E?style=flat-square" alt="36 tests passing" />
+    <img src="https://img.shields.io/badge/build-passing-22C55E?style=flat-square" alt="build passing" />
+    <img src="https://img.shields.io/badge/license-internal-6B7280?style=flat-square" alt="internal" />
   </p>
 </div>
 
