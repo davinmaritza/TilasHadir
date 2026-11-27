@@ -1,7 +1,8 @@
 <div align="center">
   <img src="public/logo.svg" width="72" height="72" alt="TilasHadir logo" />
   <h1>TilasHadir</h1>
-  <p><strong>Facial Recognition Attendance System · SMKN 13 Bandung</strong></p>
+  <p><strong>Check in with a glance. Export class attendance in seconds.</strong></p>
+  <p>Face-recognition attendance for the RPL Lab at SMKN 13 Bandung.</p>
   <p>
     <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React" />
@@ -18,9 +19,11 @@
 
 ---
 
-## Overview
+## Why TilasHadir
 
-**TilasHadir** is a web-based facial recognition attendance platform built for the Software Engineering (RPL) Lab at SMKN 13 Bandung. Students stand in front of the lab camera to check in automatically—face descriptors are matched against 3-angle enrolled profiles, synced in real time to the kiosk display, and exported into formatted Excel or PDF attendance reports.
+Roll calls eat into lab time, and paper sheets end up retyped into spreadsheets at the end of the month.
+
+With **TilasHadir**, students step in front of the lab camera and get marked present automatically. Teachers see check-ins appear live on the dashboard and download ready-to-print Excel or PDF recaps in one click.
 
 ---
 
@@ -41,14 +44,14 @@
 
 ---
 
-## Features
+## What It Does
 
-- **Face Recognition Kiosk** — Real-time face detection and matching via lab webcam using 3-angle enrollment (front, left, and right) for reliable recognition.
-- **Live Dashboard & SSE Sync** — Attendance counts, class breakdowns, and check-in logs update automatically via Server-Sent Events without page refreshes.
-- **Excel, PDF & CSV Reports** — Export daily, monthly, or custom date-range attendance recaps per class, across all classes, or per individual student.
-- **TV Kiosk Display** — Full-screen entrance display combining live attendance cards, photo gallery slides, class schedule status, and a scrolling news ticker.
-- **Admin Console** — Manage student records, 3-angle face enrollment, teacher/admin accounts, class rosters, gallery media, news ticker items, and kiosk settings.
-- **Role-Based Access** — Separate permissions for Super Admin, Admin, and Teacher roles with built-in password management.
+- **Hands-Free Face Check-In** — Students look at the lab camera and get recorded automatically. Each profile stores three face angles (front, left, and right) so recognition holds up across everyday lighting and head turns.
+- **Live Attendance Dashboard** — Check-ins stream straight to the dashboard via Server-Sent Events (SSE). Filter by class or status and spot absent students without refreshing the page.
+- **One-Click Excel, PDF & CSV Reports** — Pull daily, monthly, or custom date-range recaps per class, across all classes, or for an individual student—formatted and ready to share.
+- **Entrance TV Kiosk** — Turn any lab monitor into an entrance display showing live check-in cards, a photo gallery, active class periods, and a scrolling announcement ticker.
+- **Admin & Teacher Console** — Enroll student faces, manage class rosters, update schedules, curate gallery slides, and publish announcements from one place.
+- **Role-Based Accounts** — Keep data scoped with separate Super Admin, Admin, and Teacher permissions plus self-service password updates.
 
 ---
 
@@ -56,16 +59,16 @@
 
 ### Server & Runtime
 
-- **Bun** `>= 1.x` (backend runtime & package manager)
-- **PostgreSQL** `16` (primary relational database)
-- **Docker & Docker Compose** `>= 4.x` (recommended for database and automated `pg_dump` backups)
-- **Node.js** `>= 20` (optional, for auxiliary tooling)
+- **Bun** `>= 1.x` — backend runtime and package manager
+- **PostgreSQL** `16` — primary database
+- **Docker & Docker Compose** `>= 4.x` — recommended for running the database and daily `pg_dump` backups
+- **Node.js** `>= 20` — optional, for auxiliary tooling
 
 ### Web Client & Hardware
 
 - **Modern Browser** — Chrome, Edge, Firefox, or Safari with JavaScript and WebGL enabled
-- **Webcam / Camera** — Required for Kiosk check-in and 3-angle face enrollment
-- **HTTPS or `localhost`** — Required by browsers to grant `getUserMedia` camera permissions
+- **Webcam / Camera** — needed for Kiosk check-in and 3-angle face enrollment
+- **HTTPS or `localhost`** — required by browsers to grant `getUserMedia` camera access
 
 ### Core Dependencies
 
@@ -95,16 +98,16 @@ bun install
 cp .env.example .env
 ```
 
-Edit `.env` and fill in your database credentials and secrets (`POSTGRES_PASSWORD`, `JWT_SECRET`, `SCHOOL_NAME`, etc.).
+Open `.env` and set your database credentials and secrets (`POSTGRES_PASSWORD`, `JWT_SECRET`, `SCHOOL_NAME`, etc.).
 
-### 4. Start the database & run migrations
+### 4. Start the database and run migrations
 
 ```bash
 docker compose up -d absensi-db
 bun run migrate:firebase
 ```
 
-### 5. Run the application
+### 5. Start the app
 
 **Development mode:**
 
@@ -112,7 +115,7 @@ bun run migrate:firebase
 bun run dev
 ```
 
-Open `http://localhost:5173` in your browser and sign in with an Admin or Teacher account.
+Open `http://localhost:5173` and sign in with an Admin or Teacher account.
 
 **Full Docker deployment:**
 
