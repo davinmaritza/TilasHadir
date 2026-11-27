@@ -24,82 +24,97 @@
 
 ---
 
-## Key Features
+## Screenshots
 
-| Feature | Description |
-|---|---|
-| **Face Kiosk** | Real-time face detection and matching via webcam with 3-angle enrollment (front, left, right) |
-| **Live SSE Updates** | Attendance cards and status updates stream to connected clients via Server-Sent Events |
-| **Excel & PDF Reports** | Export daily, monthly, or custom date-range attendance recaps per class or across all classes |
-| **Admin Console** | Manage students, teachers, class rosters, schedules, gallery items, and news ticker announcements |
-| **TV Kiosk Mode** | Full-screen entrance display combining live attendance cards, photo gallery, and schedule info |
-| **Role-Based Access** | Separate access levels for super admin, admin, and teacher accounts with password management |
-
----
-
-## Architecture
-
-```text
-Browser (React 19 + Vite 8 + Tailwind CSS v4)
-        │  REST API + SSE
-        ▼
-Express Server (Bun Runtime)
-        ├── /api/auth        JWT authentication + bcrypt
-        ├── /api/attendance  Face match logging → PostgreSQL
-        ├── /api/reports     CSV / XLSX / PDF export engine
-        ├── /api/students    Student CRUD + 3-angle enrollment
-        └── /events          Server-Sent Events (SSE) stream
-        │
-        ▼
-PostgreSQL 16 (Docker)
-        └── absensi-backup   Automated daily pg_dump
-```
-
-### Tech Stack
-
-| Layer | Technology |
-|---|---|
-| **Frontend** | React 19 · Vite 8 · Tailwind CSS v4 · TypeScript |
-| **Backend** | Bun · Express · JWT · bcrypt |
-| **Database** | PostgreSQL 16 (Docker) |
-| **Biometrics** | `face-api.js` (SSD MobileNet detection + 128-d FaceNet descriptors) |
-| **Reporting** | ExcelJS (`.xlsx`) · `pdf-lib` (`.pdf`) · CSV |
-| **Infrastructure** | Docker Compose (`absensi-wajah`, `absensi-db`, `absensi-backup`) |
+<table>
+  <tr>
+    <td width="70%">
+      <strong>Desktop View</strong><br />
+      <img src="docs/screenshots/login-desktop.png" alt="TilasHadir Desktop Login" />
+    </td>
+    <td width="30%">
+      <strong>Mobile View</strong><br />
+      <img src="docs/screenshots/login-mobile.png" alt="TilasHadir Mobile Login" />
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Getting Started
+## Features
 
-### Prerequisites
+- **Face Recognition Kiosk** — Real-time face detection and matching via lab webcam using 3-angle enrollment (front, left, and right) for reliable recognition.
+- **Live Dashboard & SSE Sync** — Attendance counts, class breakdowns, and check-in logs update automatically via Server-Sent Events without page refreshes.
+- **Excel, PDF & CSV Reports** — Export daily, monthly, or custom date-range attendance recaps per class, across all classes, or per individual student.
+- **TV Kiosk Display** — Full-screen entrance display combining live attendance cards, photo gallery slides, class schedule status, and a scrolling news ticker.
+- **Admin Console** — Manage student records, 3-angle face enrollment, teacher/admin accounts, class rosters, gallery media, news ticker items, and kiosk settings.
+- **Role-Based Access** — Separate permissions for Super Admin, Admin, and Teacher roles with built-in password management.
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) 4.x+
-- [Bun](https://bun.sh/) 1.x+
-- Node.js 20+ (optional tooling)
+---
 
-### Local Development
+## Requirements
+
+### Server & Runtime
+
+- **Bun** `>= 1.x` (backend runtime & package manager)
+- **PostgreSQL** `16` (primary relational database)
+- **Docker & Docker Compose** `>= 4.x` (recommended for database and automated `pg_dump` backups)
+- **Node.js** `>= 20` (optional, for auxiliary tooling)
+
+### Web Client & Hardware
+
+- **Modern Browser** — Chrome, Edge, Firefox, or Safari with JavaScript and WebGL enabled
+- **Webcam / Camera** — Required for Kiosk check-in and 3-angle face enrollment
+- **HTTPS or `localhost`** — Required by browsers to grant `getUserMedia` camera permissions
+
+### Core Dependencies
+
+- **Frontend:** React 19, Vite 8, Tailwind CSS v4, TypeScript, Lucide Icons, `face-api.js`
+- **Backend:** Express, PostgreSQL (`pg`), JWT, `bcryptjs`, ExcelJS, `pdf-lib`
+
+---
+
+## Installation
+
+### 1. Clone the repository
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/davinmaritza/TilasHadir.git
 cd TilasHadir
+```
 
-# 2. Configure environment variables
+### 2. Install dependencies
+
+```bash
+bun install
+```
+
+### 3. Configure environment variables
+
+```bash
 cp .env.example .env
-# Fill in POSTGRES_PASSWORD, JWT_SECRET, SCHOOL_NAME, etc.
+```
 
-# 3. Start PostgreSQL container
+Edit `.env` and fill in your database credentials and secrets (`POSTGRES_PASSWORD`, `JWT_SECRET`, `SCHOOL_NAME`, etc.).
+
+### 4. Start the database & run migrations
+
+```bash
 docker compose up -d absensi-db
-
-# 4. Run database migration
 bun run migrate:firebase
+```
 
-# 5. Start the development server
+### 5. Run the application
+
+**Development mode:**
+
+```bash
 bun run dev
 ```
 
-Open `http://localhost:5173` and sign in using an Admin or Teacher account.
+Open `http://localhost:5173` in your browser and sign in with an Admin or Teacher account.
 
-### Full Docker Deployment
+**Full Docker deployment:**
 
 ```bash
 docker compose up -d
@@ -107,7 +122,7 @@ docker compose up -d
 
 ---
 
-## Scripts
+## Useful Commands
 
 ```bash
 bun run dev          # Start Vite + Express development server
@@ -118,55 +133,17 @@ bun test             # Run automated unit & integration tests (36 tests)
 
 ---
 
-## Project Structure
-
-```text
-TilasHadir/
-├── src/
-│   ├── components/
-│   │   ├── layout/          # AppShell, LoginView
-│   │   ├── admin/           # Admin console tabs (students, users, attendance, gallery, news, settings)
-│   │   └── kiosk/           # TV Kiosk panels
-│   ├── hooks/               # useCameraStream, useSchoolData
-│   └── lib/                 # faceMatcher, faceRecognition
-├── server/
-│   ├── routes/              # auth, attendance, students, content
-│   ├── reportUtils.ts       # Date range & query parsing
-│   └── reportRenderers.ts   # CSV, XLSX, and PDF generation
-├── scripts/qa/              # Automated test suite (36 tests across 6 files)
-├── docs/                    # Architecture, product, and design documentation
-└── public/
-    ├── logo.svg             # Primary brand mark (#2362E4)
-    ├── logo-white.svg       # Reversed mark for dark surfaces
-    ├── logo-mono.svg        # Monochrome mark for print
-    └── favicon.svg          # SVG browser favicon
-```
-
----
-
 ## Documentation
 
 | Document | Description |
 |---|---|
-| [`docs/ARSITEKTUR.md`](docs/ARSITEKTUR.md) | System architecture layers and Architecture Decision Records (ADRs) |
 | [`docs/PRD.md`](docs/PRD.md) | Product Requirements Document |
 | [`docs/SRS.md`](docs/SRS.md) | Software Requirements Specification (functional & non-functional) |
 | [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) | Color tokens, typography, shapes, and accessibility baseline |
-| [`docs/PROJECT_DESIGN.md`](docs/PROJECT_DESIGN.md) | Directory structure and data-flow diagrams |
+| [`docs/PROJECT_DESIGN.md`](docs/PROJECT_DESIGN.md) | Directory structure and data-flow overview |
 | [`docs/TDD.md`](docs/TDD.md) | Technical Design Document (API contracts, biometric pipeline, test strategy) |
 | [`docs/UI_DESIGN.md`](docs/UI_DESIGN.md) | Screen inventory, component breakdown, and responsive rules |
 | [`docs/TODO.md`](docs/TODO.md) | Engineering backlog and completion status |
-
----
-
-## Contributing
-
-Contributions for bug fixes, performance improvements, and accessibility enhancements are welcome:
-
-1. Fork this repository
-2. Create a feature branch (`git checkout -b feat/your-feature`)
-3. Verify type checks and tests pass (`bun run typecheck && bun test`)
-4. Open a Pull Request against `main`
 
 ---
 
