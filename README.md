@@ -12,7 +12,7 @@
   <p>
     <img src="https://img.shields.io/badge/tests-36_passing-22C55E?style=flat-square" alt="36 tests passing" />
     <img src="https://img.shields.io/badge/build-passing-22C55E?style=flat-square" alt="build passing" />
-    <img src="https://img.shields.io/badge/license-internal-6B7280?style=flat-square" alt="internal" />
+    <img src="https://img.shields.io/badge/license-MIT-2362E4?style=flat-square" alt="MIT License" />
   </p>
 </div>
 
@@ -70,7 +70,7 @@
 ### Core Dependencies
 
 - **Frontend:** React 19, Vite 8, Tailwind CSS v4, TypeScript, Lucide Icons, `face-api.js`
-- **Backend:** Express, PostgreSQL (`pg`), JWT, `bcryptjs`, ExcelJS, `pdf-lib`
+- **Backend:** Express, PostgreSQL (`pg`), JWT, `bcryptjs`, ExcelJS, `pdfkit`
 
 ---
 
@@ -149,4 +149,4 @@ bun test             # Run automated unit & integration tests (36 tests)
 
 ## License
 
-Internal project for **SMKN 13 Bandung**. Not intended for commercial redistribution.
+Licensed under the [MIT License](LICENSE).
